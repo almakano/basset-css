@@ -5,6 +5,46 @@ namespace Almakano\BassetCss;
 use Backpack\Basset\Facades\Basset;
 
 class UrlResolver {
+    public static function appendVersion(string $url, string $asset): string {
+        // Only version local CSS and JavaScript assets.
+        if (preg_match('/^(https?:)?\/\//i', $url) || preg_match('/^data:/i', $url))
+            return $url;
+
+        try {
+            $sourcePath = Basset::buildCacheEntry($asset)->getAssetPath();
+            $sourcePath = preg_replace('/[?#].*$/', '', $sourcePath);
+
+            if (!is_string($sourcePath) || !is_file($sourcePath))
+                return $url;
+
+            $extension = strtolower(pathinfo($sourcePath, PATHINFO_EXTENSION));
+            if (!in_array($extension, ['css', 'js'], true))
+                return $url;
+
+            $version = substr(md5((string) filemtime($sourcePath)), 0, 5);
+            $parts = parse_url($url);
+
+            if ($parts === false)
+                return $url;
+
+            $query = [];
+            if (!empty($parts['query']))
+                parse_str($parts['query'], $query);
+
+            $query['v'] = $version;
+
+            $result = ($parts['path'] ?? '');
+            $result .= '?' . http_build_query($query);
+            if (isset($parts['fragment']))
+                $result .= '#' . $parts['fragment'];
+
+            return $result;
+        } catch (\Throwable $e) {
+            logger()->warning('[BassetCss] Unable to version asset URL: ' . $e->getMessage());
+            return $url;
+        }
+    }
+
     public static function resolve(string $base, string $relative): string {
         // If relative is already absolute or a data URI, return it
         if (preg_match('/^(https?:)?\/\//i', $relative)) {
