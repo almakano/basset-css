@@ -33,10 +33,8 @@ class UrlResolver {
 
             $query['v'] = $version;
 
-            $result = ($parts['scheme'] ?? 'https') . '://' . ($parts['host'] ?? '');
-            if (isset($parts['port']))
-                $result .= ':' . $parts['port'];
-            $result .= ($parts['path'] ?? '');
+            // Preserve the original URL verbatim; only replace its query string.
+            $result = preg_replace('/[?#].*$/', '', $url);
             $result .= '?' . http_build_query($query);
             if (isset($parts['fragment']))
                 $result .= '#' . $parts['fragment'];
@@ -49,7 +47,6 @@ class UrlResolver {
     }
 
     public static function resolve(string $base, string $relative): string {
-        // If relative is already absolute or a data URI, return it
         if (preg_match('/^(https?:)?\/\//i', $relative)) {
             if (str_starts_with($relative, '//'))
                 return 'https:' . $relative;
@@ -59,7 +56,6 @@ class UrlResolver {
         if (preg_match('/^data:/i', $relative) || str_starts_with($relative, '#'))
             return $relative;
 
-        // If base is a URL
         if (filter_var($base, FILTER_VALIDATE_URL) || preg_match('/^https?:\/\//i', $base)) {
             $parts = parse_url($base);
             $scheme = $parts['scheme'] ?? 'http';
@@ -67,26 +63,19 @@ class UrlResolver {
             $port = isset($parts['port']) ? ':' . $parts['port'] : '';
             $path = $parts['path'] ?? '';
 
-            // If relative path starts with '/', it is relative to host root
             if (str_starts_with($relative, '/'))
                 return "{$scheme}://{$host}{$port}" . self::normalizePath($relative);
 
-            // Otherwise, relative to the directory containing the base URL path
             $dir = dirname($path);
             if ($dir === '.' || $dir === '/') $dir = '';
 
-            $joinedPath = $dir . '/' . $relative;
-            return "{$scheme}://{$host}{$port}" . self::normalizePath($joinedPath);
+            return "{$scheme}://{$host}{$port}" . self::normalizePath($dir . '/' . $relative);
         }
 
-        // If base is a local file path
         if (str_starts_with($relative, '/'))
             return self::normalizePath($relative);
 
-        // Otherwise relative to base directory
-        $dir = dirname($base);
-        $joinedPath = $dir . '/' . $relative;
-        return self::normalizePath($joinedPath);
+        return self::normalizePath(dirname($base) . '/' . $relative);
     }
 
     private static function normalizePath(string $path): string {
@@ -98,7 +87,6 @@ class UrlResolver {
             if ('..' === $part) array_pop($absolutes);
             else $absolutes[] = $part;
         }
-        $prefix = str_starts_with($path, '/') ? '/' : '';
-        return $prefix . implode('/', $absolutes);
+        return (str_starts_with($path, '/') ? '/' : '') . implode('/', $absolutes);
     }
 }
