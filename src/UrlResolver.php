@@ -7,7 +7,7 @@ use Backpack\Basset\Facades\Basset;
 class UrlResolver {
     public static function appendVersion(string $url, string $asset): string {
         // Only version local CSS and JavaScript assets.
-        if (preg_match('/^(https?:)?\/\//i', $url) || preg_match('/^data:/i', $url))
+        if (preg_match('/^(https?:)?\/\//i', $asset) || preg_match('/^data:/i', $asset))
             return $url;
 
         try {
@@ -33,7 +33,10 @@ class UrlResolver {
 
             $query['v'] = $version;
 
-            $result = ($parts['path'] ?? '');
+            $result = ($parts['scheme'] ?? 'https') . '://' . ($parts['host'] ?? '');
+            if (isset($parts['port']))
+                $result .= ':' . $parts['port'];
+            $result .= ($parts['path'] ?? '');
             $result .= '?' . http_build_query($query);
             if (isset($parts['fragment']))
                 $result .= '#' . $parts['fragment'];
